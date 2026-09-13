@@ -20,9 +20,11 @@ public class Main {
                 System.out.println(argument);
             else if (command.contains("type")) {
                 if (argument.contains("echo") || argument.contains("type") || argument.contains("exit"))
-                    System.out.println(argument + " is shell built in");
+                    System.out.println(argument + " is a shell builtin");
                 else
-                    System.out.println(argument + ": command not found");
+                    System.out.println(argument + ": not found");
+            } else {
+                System.out.println(command + ": command not found");
             }
         }
     }
