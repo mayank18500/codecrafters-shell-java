@@ -1,5 +1,7 @@
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -17,7 +19,11 @@ public class Main {
             if (line.isEmpty())
                 continue;
 
-            String[] parts = line.split("\\s+");
+            List<String> parsed = parseLine(line);
+            if (parsed.isEmpty())
+                continue;
+
+            String[] parts = parsed.toArray(new String[0]);
             String cmd = parts[0];
             String[] cmdArgs = Arrays.copyOfRange(parts, 1, parts.length);
 
@@ -132,5 +138,36 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static List<String> parseLine(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean inSingleQuote = false;
+        boolean hasToken = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuote = !inSingleQuote;
+                hasToken = true;
+            } else if (Character.isWhitespace(c) && !inSingleQuote) {
+                if (hasToken) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasToken = false;
+                }
+            } else {
+                currentToken.append(c);
+                hasToken = true;
+            }
+        }
+
+        if (hasToken) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
     }
 }
