@@ -150,7 +150,36 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuote) {
+            if (c == '\\') {
+                if (inSingleQuote) {
+                    currentToken.append('\\');
+                    hasToken = true;
+                } else if (inDoubleQuote) {
+                    if (i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '\\' || next == '"' || next == '$' || next == '\n') {
+                            currentToken.append(next);
+                            i++;
+                            hasToken = true;
+                        } else {
+                            currentToken.append('\\');
+                            hasToken = true;
+                        }
+                    } else {
+                        currentToken.append('\\');
+                        hasToken = true;
+                    }
+                } else {
+                    if (i + 1 < input.length()) {
+                        i++;
+                        currentToken.append(input.charAt(i));
+                        hasToken = true;
+                    } else {
+                        currentToken.append('\\');
+                        hasToken = true;
+                    }
+                }
+            } else if (c == '\'' && !inDoubleQuote) {
                 inSingleQuote = !inSingleQuote;
                 hasToken = true;
             } else if (c == '"' && !inSingleQuote) {
