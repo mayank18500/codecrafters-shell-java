@@ -6,15 +6,16 @@ public enum Command {
     ECHO(params -> System.out.println(String.join(" ", params))),
     EXIT(params -> {
         int exitCode = params.length > 0 ? Integer.parseInt(params[0]) : 0;
+        LineReader.disableRawMode();
         System.exit(exitCode);
     }),
     TYPE(params -> {
         if (params.length > 0) {
-            Main.handleType(params);
+            Builtins.handleType(params, System.out);
         }
     }),
     PWD(params -> System.out.println(System.getProperty("user.dir"))),
-    CD(Main::handleCd);
+    CD(Builtins::handleCd);
 
     private final Consumer<String[]> consumer;
 
