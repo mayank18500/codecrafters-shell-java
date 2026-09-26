@@ -1,8 +1,4 @@
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Scanner;
-import java.util.Set;
-import java.util.TreeSet;
 
 public class LineReader {
     private static boolean rawMode = false;
@@ -68,30 +64,30 @@ public class LineReader {
                     tabCount++;
                     String current = buffer.toString();
 
-                    if (current.isEmpty() || current.contains(" ")) {
+                    if (current.isEmpty()) {
                         System.out.print("\u0007");
                         System.out.flush();
                         tabCount = 0;
                         continue;
                     }
 
-                    List<String> completions = getCompletions(current);
+                    Completer.Result result = Completer.complete(current);
 
-                    if (completions.isEmpty()) {
+                    if (result.isEmpty()) {
                         System.out.print("\u0007");
                         System.out.flush();
                         tabCount = 0;
-                    } else if (completions.size() == 1) {
-                        String match = completions.get(0);
-                        String suffix = match.substring(current.length()) + " ";
+                    } else if (result.size() == 1) {
+                        String match = result.fullCompletions.get(0);
+                        String suffix = match.substring(result.word.length());
                         buffer.append(suffix);
                         System.out.print(suffix);
                         System.out.flush();
                         tabCount = 0;
                     } else {
-                        String lcp = getLongestCommonPrefix(completions);
-                        if (lcp.length() > current.length()) {
-                            String suffix = lcp.substring(current.length());
+                        String lcp = Completer.getLongestCommonPrefix(result.fullCompletions);
+                        if (lcp.length() > result.word.length()) {
+                            String suffix = lcp.substring(result.word.length());
                             buffer.append(suffix);
                             System.out.print(suffix);
                             System.out.flush();
@@ -102,7 +98,7 @@ public class LineReader {
                                 System.out.flush();
                             } else if (tabCount >= 2) {
                                 System.out.print("\r\n");
-                                System.out.print(String.join("  ", completions));
+                                System.out.print(String.join("  ", result.displayMatches));
                                 System.out.print("\r\n$ " + buffer.toString());
                                 System.out.flush();
                                 tabCount = 0;
@@ -134,28 +130,5 @@ public class LineReader {
         } catch (Exception e) {
             return buffer.length() == 0 ? null : buffer.toString();
         }
-    }
-
-    private static List<String> getCompletions(String prefix) {
-        Set<String> matches = new TreeSet<>();
-        matches.addAll(Builtins.findMatchingBuiltins(prefix));
-        matches.addAll(PathResolver.findMatchingExecutables(prefix));
-        return new ArrayList<>(matches);
-    }
-
-    private static String getLongestCommonPrefix(List<String> list) {
-        if (list.isEmpty()) {
-            return "";
-        }
-        String prefix = list.get(0);
-        for (int i = 1; i < list.size(); i++) {
-            String s = list.get(i);
-            int j = 0;
-            while (j < prefix.length() && j < s.length() && prefix.charAt(j) == s.charAt(j)) {
-                j++;
-            }
-            prefix = prefix.substring(0, j);
-        }
-        return prefix;
     }
 }
