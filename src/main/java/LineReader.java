@@ -9,7 +9,7 @@ public class LineReader {
 
     public static void enableRawMode() {
         try {
-            Process p = new ProcessBuilder("/bin/sh", "-c", "stty raw -echo </dev/tty").start();
+            Process p = new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo min 1 </dev/tty").start();
             if (p.waitFor() == 0) {
                 rawMode = true;
             }
@@ -21,7 +21,7 @@ public class LineReader {
     public static void disableRawMode() {
         if (rawMode) {
             try {
-                new ProcessBuilder("/bin/sh", "-c", "stty -raw echo </dev/tty").start().waitFor();
+                new ProcessBuilder("/bin/sh", "-c", "stty icanon echo </dev/tty").start().waitFor();
                 rawMode = false;
             } catch (Exception ignored) {
             }
