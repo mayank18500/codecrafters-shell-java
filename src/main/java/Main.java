@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,34 +25,89 @@ public class Main {
             if (parsed.isEmpty())
                 continue;
 
-            String[] parts = parsed.toArray(new String[0]);
+            List<String> cmdTokens = new ArrayList<>();
+            String stdoutFile = null;
+            boolean appendStdout = false;
+
+            for (int i = 0; i < parsed.size(); i++) {
+                String token = parsed.get(i);
+                if (token.equals(">") || token.equals("1>")) {
+                    if (i + 1 < parsed.size()) {
+                        stdoutFile = parsed.get(i + 1);
+                        appendStdout = false;
+                        i++;
+                    }
+                } else {
+                    cmdTokens.add(token);
+                }
+            }
+
+            if (cmdTokens.isEmpty())
+                continue;
+
+            String[] parts = cmdTokens.toArray(new String[0]);
             String cmd = parts[0];
             String[] cmdArgs = Arrays.copyOfRange(parts, 1, parts.length);
 
-            // 1. exit
-            if (cmd.equals("exit")) {
-                int exitCode = cmdArgs.length > 0 ? Integer.parseInt(cmdArgs[0]) : 0;
-                System.exit(exitCode);
+            File outFile = null;
+            if (stdoutFile != null) {
+                outFile = new File(stdoutFile);
+                if (!outFile.isAbsolute()) {
+                    outFile = new File(System.getProperty("user.dir"), stdoutFile);
+                }
+                if (outFile.getParentFile() != null) {
+                    outFile.getParentFile().mkdirs();
+                }
             }
-            // 2. echo
-            else if (cmd.equals("echo")) {
-                System.out.println(String.join(" ", cmdArgs));
-            }
-            // 3. pwd
-            else if (cmd.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
-            }
-            // 4. cd
-            else if (cmd.equals("cd")) {
-                handleCd(cmdArgs);
-            }
-            // 5. type
-            else if (cmd.equals("type")) {
-                handleType(cmdArgs);
-            }
-            // 6. External executable
-            else {
-                handleExternal(parts);
+
+            boolean isBuiltin = cmd.equals("exit") || cmd.equals("echo") || cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("type");
+
+            if (isBuiltin) {
+                PrintStream outStream = System.out;
+                FileOutputStream fos = null;
+                if (outFile != null) {
+                    try {
+                        fos = new FileOutputStream(outFile, appendStdout);
+                        outStream = new PrintStream(fos);
+                    } catch (Exception e) {
+                        System.out.println("Error: " + e.getMessage());
+                        continue;
+                    }
+                }
+
+                try {
+                    // 1. exit
+                    if (cmd.equals("exit")) {
+                        int exitCode = cmdArgs.length > 0 ? Integer.parseInt(cmdArgs[0]) : 0;
+                        System.exit(exitCode);
+                    }
+                    // 2. echo
+                    else if (cmd.equals("echo")) {
+                        outStream.println(String.join(" ", cmdArgs));
+                    }
+                    // 3. pwd
+                    else if (cmd.equals("pwd")) {
+                        outStream.println(System.getProperty("user.dir"));
+                    }
+                    // 4. cd
+                    else if (cmd.equals("cd")) {
+                        handleCd(cmdArgs);
+                    }
+                    // 5. type
+                    else if (cmd.equals("type")) {
+                        handleType(cmdArgs, outStream);
+                    }
+                } finally {
+                    if (fos != null) {
+                        try {
+                            outStream.flush();
+                            fos.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            } else {
+                handleExternal(parts, outFile, appendStdout);
             }
         }
         sc.close();
@@ -86,6 +143,10 @@ public class Main {
     }
 
     static void handleType(String[] args) {
+        handleType(args, System.out);
+    }
+
+    static void handleType(String[] args, PrintStream out) {
         if (args.length == 0)
             return;
         String target = args[0];
@@ -93,7 +154,7 @@ public class Main {
         // Check built-in
         for (String b : BUILTINS) {
             if (b.equals(target)) {
-                System.out.println(target + " is a shell builtin");
+                out.println(target + " is a shell builtin");
                 return;
             }
         }
@@ -101,26 +162,42 @@ public class Main {
         // Check PATH
         String execPath = findExecutable(target);
         if (execPath != null) {
-            System.out.println(target + " is " + execPath);
+            out.println(target + " is " + execPath);
         } else {
-            System.out.println(target + ": not found");
+            out.println(target + ": not found");
         }
     }
 
-    private static void handleExternal(String[] parts) {
+    private static void handleExternal(String[] parts, File outFile, boolean appendStdout) {
         String cmd = parts[0];
         String execPath = findExecutable(cmd);
 
         if (execPath != null) {
             try {
-                Process proc = new ProcessBuilder(parts)
-                        .inheritIO()
-                        .start();
+                ProcessBuilder pb = new ProcessBuilder(parts);
+                if (outFile != null) {
+                    if (appendStdout) {
+                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                    }
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                } else {
+                    pb.inheritIO();
+                }
+                Process proc = pb.start();
                 proc.waitFor();
             } catch (Exception e) {
                 System.out.println(cmd + ": " + e.getMessage());
             }
         } else {
+            if (outFile != null) {
+                try {
+                    new FileOutputStream(outFile, appendStdout).close();
+                } catch (Exception ignored) {
+                }
+            }
             System.out.println(cmd + ": command not found");
         }
     }
